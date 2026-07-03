@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>方案文本频道简报公式表 POC</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/luckysheet@2.1.13/dist/plugins/css/pluginsCss.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/luckysheet@2.1.13/dist/plugins/plugins.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/luckysheet@2.1.13/dist/css/luckysheet.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/luckysheet@2.1.13/dist/assets/iconfont/iconfont.css">
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+      background: #f6f7f9;
+    }
+    .topbar {
+      height: 42px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 12px;
+      border-bottom: 1px solid #d8dee8;
+      background: #fff;
+      color: #172033;
+      font-size: 13px;
+    }
+    .title {
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .hint {
+      color: #667085;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .spacer { flex: 1; }
+    button {
+      height: 28px;
+      padding: 0 10px;
+      border: 1px solid #c8d1df;
+      border-radius: 4px;
+      background: #fff;
+      color: #172033;
+      cursor: pointer;
+    }
+    button.primary {
+      border-color: #2764e7;
+      background: #2764e7;
+      color: #fff;
+    }
+    #luckysheet {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 42px;
+      bottom: 0;
+    }
+    .copy-fallback {
+      position: fixed;
+      right: 14px;
+      bottom: 14px;
+      z-index: 10000;
+      display: none;
+      width: min(560px, calc(100vw - 28px));
+      padding: 10px;
+      border: 1px solid #c8d1df;
+      border-radius: 6px;
+      background: #fff;
+      box-shadow: 0 10px 28px rgba(16, 24, 40, .18);
+    }
+    .copy-fallback textarea {
+      width: 100%;
+      height: 120px;
+      margin-top: 8px;
+      border: 1px solid #d0d5dd;
+      font: 12px/1.4 Consolas, "Microsoft YaHei", monospace;
+    }
+    .copy-fallback .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .copy-fallback .msg {
+      flex: 1;
+      color: #475467;
+      font-size: 12px;
+    }
+    .toast {
+      position: fixed;
+      right: 14px;
+      top: 54px;
+      z-index: 10001;
+      display: none;
+      max-width: min(420px, calc(100vw - 28px));
+      padding: 10px 12px;
+      border: 1px solid #a7d7b7;
+      border-radius: 6px;
+      background: #ecfdf3;
+      color: #067647;
+      box-shadow: 0 8px 24px rgba(16, 24, 40, .14);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="title">方案文本频道简报公式表 POC</div>
+    <div class="hint">支持新增/删除行列、合并单元格、公式栏查看与修改公式；每日更新后替换数据源即可同步公网版本。</div>
+    <div class="spacer"></div>
+    <button id="copy-range">复制选区到 Excel</button>
+    <button id="download-xlsx" class="primary">下载 Excel</button>
+    <button id="export-json">导出 JSON</button>
+    <button id="reload" class="primary">重置为本地表</button>
+  </div>
+  <div id="luckysheet"></div>
+  <div id="copy-fallback" class="copy-fallback">
+    <div class="row">
+      <strong>复制内容已选中</strong>
+      <div class="msg">按 Ctrl+C 后可直接粘贴进普通 Excel。</div>
+      <button id="hide-copy-fallback">关闭</button>
+    </div>
+    <textarea id="copy-textarea" spellcheck="false"></textarea>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/luckysheet@2.1.13/dist/plugins/js/plugin.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/luckysheet@2.1.13/dist/luckysheet.umd.js"></script>
+  <script src="./luckysheet-data.js"></script>
+  <script>
+    const storeKey = "channel-report-luckysheet:v2-retention";
+    const saved = localStorage.getItem(storeKey);
+    const data = saved ? JSON.parse(saved) : window.CHANNEL_REPORT_LUCKYSHEET_DATA;
+
+    luckysheet.create({
+      container: "luckysheet",
+      lang: "zh",
+      title: "方案文本频道简报公式表 POC",
+      data,
+      showtoolbar: true,
+      showinfobar: false,
+      showsheetbar: true,
+      showstatisticBar: true,
+      allowEdit: true,
+      enableAddRow: true,
+      enableAddCol: true,
+      userInfo: "Codex POC",
+      hook: {
+        updated() {
+          const all = luckysheet.getAllSheets();
+          localStorage.setItem(storeKey, JSON.stringify(all));
+        }
+      }
+    });
+
+    document.getElementById("reload").addEventListener("click", () => {
+      localStorage.removeItem(storeKey);
+      location.reload();
+    });
+
+    function cellDisplay(cell) {
+      if (!cell) return "";
+      if (cell.m !== undefined) return cell.m;
+      if (cell.v && typeof cell.v === "object" && cell.v.v !== undefined) return cell.v.v;
+      if (cell.v !== undefined) return cell.v;
+      return "";
+    }
+
+    function currentSelection() {
+      const ranges = typeof luckysheet.getRange === "function" ? luckysheet.getRange() : [];
+      return Array.isArray(ranges) && ranges.length ? ranges[0] : null;
+    }
+
+    function sheetData() {
+      const active = luckysheet.getAllSheets().find(sheet => sheet.status === 1) || luckysheet.getAllSheets()[0];
+      return active.data || (typeof luckysheet.getSheetData === "function" ? luckysheet.getSheetData() : []);
+    }
+
+    function showToast(message, type = "success") {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.style.display = "block";
+      toast.style.borderColor = type === "error" ? "#fecdca" : "#a7d7b7";
+      toast.style.background = type === "error" ? "#fef3f2" : "#ecfdf3";
+      toast.style.color = type === "error" ? "#b42318" : "#067647";
+      clearTimeout(window.__copyToastTimer);
+      window.__copyToastTimer = setTimeout(() => {
+        toast.style.display = "none";
+      }, 2600);
+    }
+
+    function normalizeSelection(range) {
+      if (!range) return null;
+      const row = Array.isArray(range.row) ? range.row : [range.row_focus ?? range.row?.[0] ?? 0, range.row_focus ?? range.row?.[1] ?? 0];
+      const column = Array.isArray(range.column) ? range.column : [range.column_focus ?? range.column?.[0] ?? 0, range.column_focus ?? range.column?.[1] ?? 0];
+      return {
+        rowStart: Math.min(Number(row[0]), Number(row[1])),
+        rowEnd: Math.max(Number(row[0]), Number(row[1])),
+        colStart: Math.min(Number(column[0]), Number(column[1])),
+        colEnd: Math.max(Number(column[0]), Number(column[1])),
+      };
+    }
+
+    function selectedText() {
+      const range = normalizeSelection(currentSelection());
+      if (!range) return "";
+      const data = sheetData();
+      const lines = [];
+      for (let r = range.rowStart; r <= range.rowEnd; r++) {
+        const values = [];
+        for (let c = range.colStart; c <= range.colEnd; c++) values.push(cellDisplay(data[r]?.[c]));
+        lines.push(values.join("\t"));
+      }
+      return lines.join("\r\n");
+    }
+
+    async function copyTextForExcel(text) {
+      if (!text) {
+        showToast("请先选择要复制的单元格区域", "error");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("已复制选区，可直接粘贴到普通 Excel");
+        return;
+      } catch (err) {
+        // Fall through to the classic selection-based copy path.
+      }
+      const textarea = document.getElementById("copy-textarea");
+      textarea.value = text;
+      document.getElementById("copy-fallback").style.display = "block";
+      textarea.focus();
+      textarea.select();
+      try {
+        if (document.execCommand("copy")) {
+          showToast("已复制选区，可直接粘贴到普通 Excel");
+          return;
+        }
+      } catch (err) {
+        // Keeping the selected textarea visible is the final manual fallback.
+      }
+      showToast("浏览器阻止自动复制，请在弹出的文本框中按 Ctrl+C", "error");
+    }
+
+    document.getElementById("copy-range").addEventListener("click", async () => {
+      await copyTextForExcel(selectedText());
+    });
+
+    document.getElementById("hide-copy-fallback").addEventListener("click", () => {
+      document.getElementById("copy-fallback").style.display = "none";
+    });
+
+    document.addEventListener("copy", event => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      const text = selectedText();
+      if (!text) return;
+      event.clipboardData.setData("text/plain", text);
+      event.preventDefault();
+      showToast("已复制选区，可直接粘贴到普通 Excel");
+    });
+
+    document.getElementById("download-xlsx").addEventListener("click", () => {
+      const active = luckysheet.getAllSheets()[0];
+      const data = active.data || sheetData();
+      const ws = {};
+      const merges = active.config?.merge || {};
+      let maxR = 0, maxC = 0;
+      data.forEach((row, r) => {
+        if (!row) return;
+        row.forEach((cell, c) => {
+          if (!cell) return;
+          maxR = Math.max(maxR, r);
+          maxC = Math.max(maxC, c);
+          const addr = XLSX.utils.encode_cell({ r, c });
+          const value = cell.v?.v ?? cell.v ?? "";
+          const out = {};
+          if (cell.f) out.f = String(cell.f).replace(/^=/, "");
+          if (typeof value === "number") {
+            out.t = "n";
+            out.v = value;
+          } else {
+            out.t = "s";
+            out.v = String(value ?? "");
+          }
+          ws[addr] = out;
+        });
+      });
+      ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: maxR, c: maxC } });
+      ws["!merges"] = Object.values(merges).map(m => ({
+        s: { r: m.r, c: m.c },
+        e: { r: m.r + m.rs - 1, c: m.c + m.cs - 1 }
+      }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, active.name || "Sheet1");
+      XLSX.writeFile(wb, "方案文本频道简报公式表.xlsx");
+    });
+
+    document.getElementById("export-json").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(luckysheet.getAllSheets(), null, 2)], { type: "application/json;charset=utf-8" });
+      const a = Object.assign(document.createElement("a"), {
+        href: URL.createObjectURL(blob),
+        download: "方案文本频道简报公式表.json"
+      });
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  </script>
+</body>
+</html>
